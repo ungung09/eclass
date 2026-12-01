@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>지구 사수! 4×4 실천 비밀 경매</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Pretendard / Noto Sans KR / Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #0f172a; /* Slate 900 고대비 다크 배경 */
+      color: #f8fafc;
+      user-select: none;
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+    /* 애니메이션 효과 */
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+    }
+    .active-auction-tile {
+      animation: pulse-border 2s infinite;
+      border-color: #facc15 !important;
+      border-width: 4px !important;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .modal-pop {
+      animation: popIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =====================================================================
+       [중요 설정 영역] 아래 WEB_APP_URL에 배포한 Google Apps Script URL을 입력하세요!
+       ===================================================================== -->
+  <script>
+    const WEB_APP_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
+    const TEACHER_PIN = "1234"; // 교사 대시보드 접속 비밀번호
+
+    // 모둠별 고유 색상 및 테마 정의 (최대 8모둠까지 지원)
+    const GROUP_THEMES = {
+      1: { name: "1모둠", bg: "bg-red-600", border: "border-red-400", text: "text-red-400", hex: "#dc2626", badge: "bg-red-500/20 text-red-300 border-red-500" },
+      2: { name: "2모둠", bg: "bg-blue-600", border: "border-blue-400", text: "text-blue-400", hex: "#2563eb", badge: "bg-blue-500/20 text-blue-300 border-blue-500" },
+      3: { name: "3모둠", bg: "bg-emerald-600", border: "border-emerald-400", text: "text-emerald-400", hex: "#059669", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500" },
+      4: { name: "4모둠", bg: "bg-amber-500", border: "border-amber-300", text: "text-amber-300", hex: "#d97706", badge: "bg-amber-500/20 text-amber-200 border-amber-400" },
+      5: { name: "5모둠", bg: "bg-purple-600", border: "border-purple-400", text: "text-purple-400", hex: "#9333ea", badge: "bg-purple-500/20 text-purple-300 border-purple-500" },
+      6: { name: "6모둠", bg: "bg-pink-600", border: "border-pink-400", text: "text-pink-400", hex: "#db2777", badge: "bg-pink-500/20 text-pink-300 border-pink-500" },
+      7: { name: "7모둠", bg: "bg-cyan-600", border: "border-cyan-400", text: "text-cyan-400", hex: "#0891b2", badge: "bg-cyan-500/20 text-cyan-300 border-cyan-500" },
+      8: { name: "8모둠", bg: "bg-lime-600", border: "border-lime-400", text: "text-lime-400", hex: "#65a30d", badge: "bg-lime-500/20 text-lime-300 border-lime-500" }
+    };
+
+    // 카테고리 배지 스타일
+    const CATEGORY_STYLES = {
+      "에너지": "bg-yellow-500/20 text-yellow-300 border-yellow-500/50",
+      "자원": "bg-sky-500/20 text-sky-300 border-sky-500/50",
+      "음식": "bg-green-500/20 text-green-300 border-green-500/50",
+      "소비": "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/50"
+    };
+  </script>
+
+  <!-- 전역 알림 / 확인 커스텀 모달 (alert, confirm 대체) -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-800 border-2 border-slate-600 rounded-2xl max-w-lg w-full p-6 md:p-8 shadow-2xl modal-pop">
+      <div class="flex items-center gap-3 mb-4">
+        <span id="modal-icon" class="text-3xl">⚠️</span>
+        <h3 id="modal-title" class="text-2xl font-black text-white">알림</h3>
+      </div>
+      <p id="modal-message" class="text-lg md:text-xl text-slate-200 leading-relaxed mb-6 whitespace-pre-line"></p>
+      <div id="modal-actions" class="flex justify-end gap-3">
+        <!-- 버튼이 동적으로 삽입됨 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 빙고 우승 축하 오버레이 -->
+  <div id="bingo-celebration" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="bg-gradient-to-br from-amber-500 via-yellow-500 to-orange-600 p-1 rounded-3xl max-w-2xl w-full shadow-2xl modal-pop">
+      <div class="bg-slate-900 rounded-[22px] p-8 md:p-10 text-center">
+        <div class="text-6xl md:text-7xl mb-4 animate-bounce">🏆🌍🎉</div>
+        <h2 class="text-3xl md:text-5xl font-black text-yellow-400 mb-4 tracking-tight">지구 사수 빙고 달성!</h2>
+        <p id="bingo-winner-text" class="text-2xl md:text-4xl font-extrabold text-white mb-6"></p>
+        <p class="text-lg text-slate-300 mb-8">축하합니다! 탄소 중립 실천 1줄 빙고를 가장 먼저 완성했습니다!</p>
+        <button onclick="closeBingoModal()" class="px-8 py-4 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xl rounded-xl transition transform active:scale-95">
+          결과 확인하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       1. 초기 역할 선택 화면 (Landing View)
+       ===================================================================== -->
+  <main id="view-landing" class="flex-1 flex flex-col items-center justify-center p-4 md:p-8">
+    <div class="max-w-4xl w-full text-center space-y-8">
+      <!-- 타이틀 헤더 -->
+      <div class="space-y-3">
+        <span class="inline-block px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-sm md:text-base">
+          초등학교 6학년 도덕 · 지구 환경 보호 프로젝트
+        </span>
+        <h1 class="text-4xl md:text-6xl font-black tracking-tight text-white">
+          🌍 지구 사수! <span class="text-emerald-400">4×4 실천 비밀 경매</span>
+        </h1>
+        <p class="text-slate-300 text-lg md:text-xl max-w-2xl mx-auto">
+          우리 모둠의 포인트를 전략적으로 투자해 탄소 중립 실천 땅을 낙찰받고 빙고를 완성하세요!
+        </p>
+      </div>
+
+      <!-- URL 미설정 경고 배너 -->
+      <div id="url-warning" class="hidden bg-red-900/60 border-2 border-red-500 rounded-2xl p-4 text-left max-w-2xl mx-auto">
+        <p class="font-bold text-red-200 text-lg">⚠️ Google Apps Script 웹앱 URL이 설정되지 않았습니다!</p>
+        <p class="text-red-300 text-sm mt-1">HTML 파일 상단의 <code class="bg-black/40 px-1.5 py-0.5 rounded">WEB_APP_URL</code> 변수에 배포된 URL을 입력해 주세요.</p>
+      </div>
+
+      <!-- 역할 선택 카드 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+        <!-- 교사 대시보드 진입 카드 -->
+        <div class="bg-slate-800/90 border-2 border-slate-700 hover:border-amber-400 rounded-3xl p-6 md:p-8 flex flex-col justify-between transition shadow-xl">
+          <div class="space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-4xl mx-auto">
+              🖥️
+            </div>
+            <h2 class="text-2xl md:text-3xl font-black text-white">교사 대시보드</h2>
+            <p class="text-slate-300 text-base">교실 TV 화면용입니다. 경매 진행, 낙찰 발표, 4×4 현황판 및 모둠별 실천자 명단을 관리합니다.</p>
+          </div>
+          <div class="mt-6 space-y-3">
+            <input type="password" id="teacher-pin-input" placeholder="비밀번호 입력 (기본: 1234)" 
+              onkeydown="if(event.key==='Enter') enterTeacherMode()"
+              class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-center text-lg font-bold focus:outline-none focus:border-amber-400" />
+            <button onclick="enterTeacherMode()" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xl rounded-xl transition transform active:scale-95 shadow-lg">
+              교사 화면 입장하기
+            </button>
+          </div>
+        </div>
+
+        <!-- 모둠 입찰 클라이언트 진입 카드 -->
+        <div class="bg-slate-800/90 border-2 border-slate-700 hover:border-emerald-400 rounded-3xl p-6 md:p-8 flex flex-col justify-between transition shadow-xl">
+          <div class="space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-4xl mx-auto">
+              📱
+            </div>
+            <h2 class="text-2xl md:text-3xl font-black text-white">모둠 입찰 태블릿</h2>
+            <p class="text-slate-300 text-base">학생 모둠용입니다. 우리 모둠 번호를 선택해 비밀 입찰에 참여하고 실천 담당자를 배정합니다.</p>
+          </div>
+          <div class="mt-6 space-y-3">
+            <div class="flex items-center justify-between bg-slate-900 px-4 py-2 rounded-xl border border-slate-700">
+              <label for="group-count-select" class="text-sm text-slate-400 font-bold">학급 총 모둠 수:</label>
+              <select id="group-count-select" onchange="renderGroupButtons()" class="bg-slate-800 text-white font-bold px-3 py-1 rounded-lg border border-slate-600 focus:outline-none">
+                <option value="4">4모둠</option>
+                <option value="5">5모둠</option>
+                <option value="6" selected>6모둠</option>
+                <option value="7">7모둠</option>
+                <option value="8">8모둠</option>
+              </select>
+            </div>
+            <div id="group-select-grid" class="grid grid-cols-3 gap-2.5">
+              <!-- JS로 모둠 버튼 생성 -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       2. 교사 대시보드 화면 (Teacher View - 교실 TV 고대비 최적화)
+       ===================================================================== -->
+  <section id="view-teacher" class="hidden flex-1 flex-col p-3 md:p-5 gap-4 max-w-[1920px] w-full mx-auto">
+    <!-- 상단 제어바 -->
+    <header class="bg-slate-800 border-2 border-slate-700 rounded-2xl p-3 md:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <button onclick="exitToHome()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm font-bold text-slate-200">
+          ← 홈
+        </button>
+        <h1 class="text-xl md:text-2xl font-black text-white flex items-center gap-2">
+          <span>🌍 지구 사수! 4×4 비밀 경매</span>
+          <span id="t-status-badge" class="px-3 py-1 rounded-full text-sm md:text-base font-extrabold bg-slate-700 text-slate-300">
+            대기 중
+          </span>
+        </h1>
+      </div>
+
+      <!-- 라운드 제어 및 주요 액션 버튼 -->
+      <div class="flex flex-wrap items-center gap-2 md:gap-3">
+        <div class="flex items-center bg-slate-900 border border-slate-600 rounded-xl p-1">
+          <button onclick="changeSelectedLand(-1)" class="px-3 py-2 hover:bg-slate-700 rounded-lg font-black text-lg">◀</button>
+          <select id="t-land-selector" onchange="onTeacherSelectLand(this.value)" class="bg-transparent text-yellow-400 font-black text-lg md:text-xl px-2 py-1 focus:outline-none">
+            <!-- 1~16번 옵션 동적 생성 -->
+          </select>
+          <button onclick="changeSelectedLand(1)" class="px-3 py-2 hover:bg-slate-700 rounded-lg font-black text-lg">▶</button>
+        </div>
+
+        <button id="btn-start-auction" onclick="teacherAction('startAuction')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base md:text-lg rounded-xl shadow transition active:scale-95">
+          ▶ 경매 시작
+        </button>
+        <button id="btn-close-auction" onclick="teacherAction('closeAuction')" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-base md:text-lg rounded-xl shadow transition active:scale-95">
+          🔨 입찰 마감 및 낙찰 발표
+        </button>
+        <button id="btn-finish-game" onclick="confirmFinishGame()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-base md:text-lg rounded-xl shadow transition active:scale-95">
+          📝 경매 종료(실천자 배정)
+        </button>
+        <button onclick="confirmResetGame()" class="px-3 py-2.5 bg-rose-700 hover:bg-rose-600 text-white font-bold text-sm md:text-base rounded-xl shadow transition active:scale-95">
+          🔄 초기화
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 2단 그리드: 좌측(4x4 경매판) + 우측(실시간 입찰/결과/실천자 명단) -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
+      
+      <!-- 중앙 메인: 4x4 실천 경매판 (8컬럼) -->
+      <div class="lg:col-span-8 bg-slate-800/80 border-2 border-slate-700 rounded-2xl p-3 md:p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg md:text-xl font-black text-slate-200">📋 4×4 탄소 중립 실천 경매판</h2>
+          <div id="t-sync-indicator" class="text-xs md:text-sm text-emerald-400 font-bold flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span> 실시간 동기화 중
+          </div>
+        </div>
+        <!-- 4x4 그리드 -->
+        <div id="t-board-grid" class="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
+          <!-- 16개 칸 동적 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 우측 패널: 실시간 입찰 현황 + 결과 배너 + 실천자 명단 (4컬럼) -->
+      <div class="lg:col-span-4 flex flex-col gap-4">
+        
+        <!-- 직전 라운드 낙찰 결과 및 빙고 현황 배너 -->
+        <div class="bg-slate-800 border-2 border-slate-700 rounded-2xl p-4 shadow">
+          <h3 class="text-base font-bold text-slate-400 mb-1">📢 경매 진행 알림</h3>
+          <div id="t-result-banner" class="text-lg md:text-xl font-black text-yellow-300 leading-snug bg-slate-900/90 p-3.5 rounded-xl border border-slate-700">
+            경매할 땅을 선택하고 [경매 시작]을 눌러주세요.
+          </div>
+        </div>
+
+        <!-- 경매 진행 중: 모둠별 입찰 완료 현황 (금액 비공개!) -->
+        <div id="t-bidding-panel" class="bg-slate-800 border-2 border-slate-700 rounded-2xl p-4 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg md:text-xl font-black text-white">🕵️ 모둠별 비밀 입찰 현황</h3>
+            <span class="text-xs font-bold px-2.5 py-1 bg-slate-700 text-slate-300 rounded-lg">금액 비공개</span>
+          </div>
+          <div id="t-group-status-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 overflow-y-auto">
+            <!-- 모둠별 입찰 여부 카드 -->
+          </div>
+        </div>
+
+        <!-- 경매 종료 후: 각 모둠 제출 실천 담당 모둠원 명단 표 -->
+        <div id="t-assignments-panel" class="hidden bg-slate-800 border-2 border-indigo-500 rounded-2xl p-4 flex-1 flex-col overflow-hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg md:text-xl font-black text-indigo-300">🌱 모둠별 실천 약속 명단</h3>
+            <span class="text-xs font-bold px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-lg">실시간 수집</span>
+          </div>
+          <div class="overflow-y-auto flex-1 pr-1">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-600 text-slate-400 text-sm">
+                  <th class="py-2 px-2">모둠</th>
+                  <th class="py-2 px-2">낙찰 실천 방안</th>
+                  <th class="py-2 px-2">실천 담당자</th>
+                </tr>
+              </thead>
+              <tbody id="t-assignments-tbody" class="divide-y divide-slate-700/70 text-sm md:text-base">
+                <!-- 실천 명단 동적 렌더링 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       3. 모둠 입찰 클라이언트 화면 (Student Group View - 태블릿 최적화)
+       ===================================================================== -->
+  <section id="view-student" class="hidden flex-1 flex-col p-3 md:p-6 max-w-4xl w-full mx-auto gap-4 md:gap-6">
+    
+    <!-- 상단: 우리 모둠 정보 & 잔여 포인트 -->
+    <header id="s-header-card" class="rounded-2xl p-4 md:p-5 border-2 shadow-lg flex items-center justify-between bg-slate-800 border-slate-600">
+      <div class="flex items-center gap-3 md:gap-4">
+        <button onclick="exitToHome()" class="px-3 py-2 bg-black/30 hover:bg-black/50 rounded-xl text-sm font-bold text-white">
+          ← 변경
+        </button>
+        <div>
+          <span class="text-xs md:text-sm font-bold opacity-80 block">지구 사수 비밀 경매단</span>
+          <h1 id="s-group-name" class="text-2xl md:text-4xl font-black tracking-tight text-white">1모둠</h1>
+        </div>
+      </div>
+      <div class="text-right bg-black/30 px-4 py-2.5 rounded-xl border border-white/10">
+        <span class="text-xs md:text-sm font-bold text-slate-300 block">남은 입찰 포인트</span>
+        <div class="text-3xl md:text-4xl font-black text-yellow-400">
+          <span id="s-points">100</span> <span class="text-lg md:text-xl font-bold text-yellow-200">P</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- [모드 A] 경매 진행 중 화면 -->
+    <div id="s-auction-container" class="flex flex-col gap-5">
+      <!-- 중단: 현재 경매 중인 땅 카드 & 입찰 입력 폼 -->
+      <div class="bg-slate-800 border-2 border-slate-700 rounded-3xl p-5 md:p-7 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <span id="s-round-badge" class="px-3.5 py-1.5 rounded-full text-sm md:text-base font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            경매 대기 중
+          </span>
+          <span id="s-owned-count" class="text-sm md:text-base font-bold text-slate-300">
+            우리 모둠 낙찰 땅: <strong class="text-white">0개</strong>
+          </span>
+        </div>
+
+        <!-- 현재 타겟 땅 정보 -->
+        <div id="s-current-land-box" class="bg-slate-900/90 border-2 border-slate-700 rounded-2xl p-5 md:p-6 mb-5 text-center">
+          <div class="text-slate-400 text-lg font-bold">선생님이 다음 경매 땅을 준비하고 있습니다...</div>
+        </div>
+
+        <!-- 입찰 입력 영역 -->
+        <div id="s-bid-form-area" class="hidden space-y-4">
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-200 text-sm md:text-base font-bold text-center">
+            💡 입찰한 포인트는 <span class="underline text-amber-300">낙찰 여부와 관계없이 즉시 소멸</span>됩니다! (0 입력 시 패스)
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <input type="number" id="s-bid-input" min="0" max="100" step="1" placeholder="입찰 포인트 입력 (0 ~ 보유 포인트)"
+                class="w-full px-5 py-4 rounded-2xl bg-slate-900 border-2 border-slate-600 text-white text-2xl md:text-3xl font-black text-center focus:outline-none focus:border-yellow-400" />
+              <span class="absolute right-5 top-1/2 -translate-y-1/2 text-xl font-black text-slate-400">P</span>
+            </div>
+            <button id="s-bid-submit-btn" onclick="onStudentBidClick()" class="sm:w-48 py-4 px-6 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xl md:text-2xl rounded-2xl shadow-lg transition transform active:scale-95">
+              입찰 확정
+            </button>
+          </div>
+        </div>
+
+        <!-- 입찰 완료 후 잠금 안내 메시지 -->
+        <div id="s-bid-locked-box" class="hidden bg-emerald-900/40 border-2 border-emerald-500/50 rounded-2xl p-5 text-center space-y-1">
+          <div class="text-2xl md:text-3xl font-black text-emerald-300">✅ 이번 라운드 입찰 완료!</div>
+          <p id="s-my-submitted-bid" class="text-base md:text-lg text-slate-200 font-bold"></p>
+          <p class="text-sm text-slate-400">다른 모둠의 입찰이 끝나고 선생님이 결과를 발표할 때까지 기다려 주세요.</p>
+        </div>
+      </div>
+
+      <!-- 하단: 실시간 4x4 경매판 미니맵 -->
+      <div class="bg-slate-800 border-2 border-slate-700 rounded-3xl p-4 md:p-6">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg md:text-xl font-black text-white">🗺️ 실시간 4×4 경매판 현황 (빙고 전략판)</h2>
+          <span class="text-xs text-slate-400">가로·세로·대각선 1줄 완성 시 승리!</span>
+        </div>
+        <div id="s-minimap-grid" class="grid grid-cols-4 gap-2 md:gap-3">
+          <!-- 16개 미니맵 타일 렌더링 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- [모드 B] 경매 종료 후 전환 화면: 실천 담당 모둠원 배정 폼 -->
+    <div id="s-assignment-container" class="hidden bg-slate-800 border-2 border-indigo-500 rounded-3xl p-5 md:p-8 shadow-xl space-y-6">
+      <div class="border-b border-slate-700 pb-4">
+        <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-sm mb-2">
+          경매 종료 · 실천 다짐 단계
+        </span>
+        <h2 class="text-2xl md:text-3xl font-black text-white">🌱 우리 모둠 실천 담당자 배정하기</h2>
+        <p class="text-slate-300 text-base md:text-lg mt-1">
+          우리 모둠이 낙찰받은 환경 보호 실천 방안을 누가 책임지고 실천할지 정해 적어주세요!
+        </p>
+        <div class="mt-3 bg-indigo-950/80 border border-indigo-500/40 rounded-xl p-3.5 text-indigo-200 text-sm md:text-base font-bold">
+          📌 규칙 안내: 모둠원 전원이 최소 1개 이상 실천 항목을 맡아야 하며, 빈 칸 없이 모두 작성해 제출해 주세요.
+        </div>
+      </div>
+
+      <!-- 낙찰받은 땅 목록 및 입력 폼 -->
+      <div id="s-won-lands-form" class="space-y-4">
+        <!-- JS 동적 렌더링 -->
+      </div>
+
+      <div id="s-assignment-actions" class="pt-2">
+        <button onclick="submitGroupAssignments()" class="w-full py-4 bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xl rounded-2xl shadow-lg transition transform active:scale-95">
+          📤 우리 모둠 실천 명단 선생님께 제출하기
+        </button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- =====================================================================
+       JavaScript 애플리케이션 로직
+       ===================================================================== -->
+  <script>
+    // 앱 전역 상태
+    let currentRole = null; // 'teacher' | 'student'
+    let myGroupId = null;
+    let totalGroups = 6;
+    let pollingTimer = null;
+    let appState = null; // 백엔드에서 받아온 최신 상태
+    let lastShownBingoWinner = null; // 중복 축하 팝업 방지
+    let isSubmitting = false;
+
+    // 초기화
+    window.onload = function () {
+      if (!WEB_APP_URL || WEB_APP_URL === "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE") {
+        document.getElementById("url-warning").classList.remove("hidden");
+      }
+      renderGroupButtons();
+    };
+
+    // 모둠 선택 버튼 렌더링
+    function renderGroupButtons() {
+      totalGroups = parseInt(document.getElementById("group-count-select").value, 10) || 6;
+      const grid = document.getElementById("group-select-grid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= totalGroups; i++) {
+        const theme = GROUP_THEMES[i];
+        const btn = document.createElement("button");
+        btn.className = `${theme.bg} hover:opacity-90 text-white font-black text-lg md:text-xl py-3.5 rounded-xl shadow transition transform active:scale-95`;
+        btn.textContent = `${i}모둠`;
+        btn.onclick = () => enterStudentMode(i);
+        grid.appendChild(btn);
+      }
+    }
+
+    // 커스텀 알림/확인 모달 유틸리티 (alert/confirm 대체)
+    function showModal({ icon = "ℹ️", title = "알림", message = "", confirmText = "확인", cancelText = null, onConfirm = null }) {
+      const modal = document.getElementById("custom-modal");
+      document.getElementById("modal-icon").textContent = icon;
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-message").textContent = message;
+
+      const actions = document.getElementById("modal-actions");
+      actions.innerHTML = "";
+
+      if (cancelText) {
+        const cancelBtn = document.createElement("button");
+        cancelBtn.className = "px-5 py-3 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-lg rounded-xl transition";
+        cancelBtn.textContent = cancelText;
+        cancelBtn.onclick = () => modal.classList.add("hidden");
+        actions.appendChild(cancelBtn);
+      }
+
+      const confirmBtn = document.createElement("button");
+      confirmBtn.className = "px-6 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-lg rounded-xl transition";
+      confirmBtn.textContent = confirmText;
+      confirmBtn.onclick = () => {
+        modal.classList.add("hidden");
+        if (onConfirm) onConfirm();
+      };
+      actions.appendChild(confirmBtn);
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeBingoModal() {
+      const el = document.getElementById("bingo-celebration");
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    // 홈으로 돌아가기
+    function exitToHome() {
+      if (pollingTimer) clearInterval(pollingTimer);
+      currentRole = null;
+      myGroupId = null;
+      document.getElementById("view-teacher").classList.add("hidden");
+      document.getElementById("view-student").classList.add("hidden");
+      document.getElementById("view-landing").classList.remove("hidden");
+    }
+
+    // 교사 모드 진입
+    function enterTeacherMode() {
+      const pin = document.getElementById("teacher-pin-input").value.trim();
+      if (pin !== TEACHER_PIN) {
+        showModal({ icon: "🔒", title: "비밀번호 오류", message: "교사 비밀번호가 올바르지 않습니다.\n(기본 비밀번호: 1234)" });
+        return;
+      }
+      currentRole = "teacher";
+      document.getElementById("view-landing").classList.add("hidden");
+      document.getElementById("view-teacher").classList.remove("hidden");
+      document.getElementById("view-teacher").classList.add("flex");
+
+      // 땅 선택 드롭다운 초기화
+      const selector = document.getElementById("t-land-selector");
+      selector.innerHTML = "";
+      for (let i = 1; i <= 16; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${i}번 땅`;
+        opt.className = "bg-slate-900 text-white";
+        selector.appendChild(opt);
+      }
+
+      startPolling();
+    }
+
+    // 학생(모둠) 모드 진입
+    function enterStudentMode(groupId) {
+      currentRole = "student";
+      myGroupId = groupId;
+      const theme = GROUP_THEMES[groupId];
+
+      document.getElementById("view-landing").classList.add("hidden");
+      document.getElementById("view-student").classList.remove("hidden");
+      document.getElementById("view-student").classList.add("flex");
+
+      const headerCard = document.getElementById("s-header-card");
+      headerCard.className = `rounded-2xl p-4 md:p-5 border-2 shadow-lg flex items-center justify-between ${theme.bg} ${theme.border}`;
+      document.getElementById("s-group-name").textContent = `${groupId}모둠`;
+
+      startPolling();
+    }
+
+    // 3초 간격 실시간 폴링 시작
+    function startPolling() {
+      fetchState();
+      if (pollingTimer) clearInterval(pollingTimer);
+      pollingTimer = setInterval(() => {
+        if (!isSubmitting) fetchState();
+      }, 3000);
+    }
+
+    // 백엔드 API 호출 헬퍼
+    async function callApi(payload) {
+      if (!WEB_APP_URL || WEB_APP_URL === "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE") {
+        throw new Error("WEB_APP_URL이 설정되지 않았습니다.");
+      }
+      const response = await fetch(WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, // CORS preflight 방지
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (data.status === "error") {
+        throw new Error(data.message || "서버 오류가 발생했습니다.");
+      }
+      return data;
+    }
+
+    // 상태 조회 (GET 또는 POST getState)
+    async function fetchState() {
+      try {
+        const data = await callApi({ action: "getState" });
+        appState = data;
+        checkBingoCelebration(data.config);
+        if (currentRole === "teacher") {
+          renderTeacherDashboard(data);
+        } else if (currentRole === "student") {
+          renderStudentDashboard(data);
+        }
+      } catch (err) {
+        console.error("동기화 오류:", err);
+      }
+    }
+
+    // 빙고 우승 축하 팝업 체크
+    function checkBingoCelebration(config) {
+      if (config && config.bingoWinner && config.bingoWinner !== "" && config.bingoWinner !== lastShownBingoWinner) {
+        lastShownBingoWinner = config.bingoWinner;
+        document.getElementById("bingo-winner-text").textContent = `🏆 ${config.bingoWinner} 우승!`;
+        const el = document.getElementById("bingo-celebration");
+        el.classList.remove("hidden");
+        el.classList.add("flex");
+      }
+    }
+
+    // =========================================================================
+    // 교사 대시보드 렌더링 및 제어 함수
+    // =========================================================================
+    function renderTeacherDashboard(data) {
+      const { config, lands, groups, currentBids } = data;
+      const currentLandId = parseInt(config.currentLandId, 10) || 1;
+      const status = config.status; // 'WAITING' | 'BIDDING' | 'CLOSED' | 'FINISHED'
+
+      // 상단 상태 배지 업데이트
+      const badge = document.getElementById("t-status-badge");
+      if (status === "BIDDING") {
+        badge.textContent = `🔥 ${currentLandId}번 땅 비밀 입찰 진행 중`;
+        badge.className = "px-3.5 py-1 rounded-full text-sm md:text-base font-black bg-emerald-500 text-slate-950 animate-pulse";
+      } else if (status === "CLOSED") {
+        badge.textContent = `📢 ${currentLandId}번 땅 결과 발표 완료`;
+        badge.className = "px-3.5 py-1 rounded-full text-sm md:text-base font-black bg-amber-400 text-slate-950";
+      } else if (status === "FINISHED") {
+        badge.textContent = `🏁 경매 종료 · 실천자 배정 중`;
+        badge.className = "px-3.5 py-1 rounded-full text-sm md:text-base font-black bg-indigo-500 text-white";
+      } else {
+        badge.textContent = `⏸️ 경매 대기 중`;
+        badge.className = "px-3.5 py-1 rounded-full text-sm md:text-base font-bold bg-slate-700 text-slate-300";
+      }
+
+      // 드롭다운 값 동기화 (사용자가 조작 중이 아닐 때)
+      const selector = document.getElementById("t-land-selector");
+      if (document.activeElement !== selector) {
+        selector.value = currentLandId;
+      }
+
+      // 결과 배너 업데이트
+      if (config.lastResultMessage) {
+        document.getElementById("t-result-banner").textContent = config.lastResultMessage;
+      }
+
+      // 4x4 경매판 렌더링
+      const boardGrid = document.getElementById("t-board-grid");
+      boardGrid.innerHTML = "";
+      lands.forEach((land) => {
+        const isCurrent = parseInt(land.id, 10) === currentLandId && status !== "FINISHED";
+        const ownerId = parseInt(land.ownerGroup, 10);
+        const ownerTheme = ownerId ? GROUP_THEMES[ownerId] : null;
+        const catStyle = CATEGORY_STYLES[land.category] || "bg-slate-700 text-slate-300";
+
+        const card = document.createElement("div");
+        card.onclick = () => onTeacherSelectLand(land.id);
+        card.className = `cursor-pointer rounded-2xl p-3 md:p-4 border-2 flex flex-col justify-between transition relative overflow-hidden ${
+          ownerTheme
+            ? `${ownerTheme.bg} ${ownerTheme.border} text-white shadow-lg`
+            : "bg-slate-900/90 border-slate-700 hover:border-slate-500 text-slate-100"
+        } ${isCurrent ? "active-auction-tile" : ""}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1.5">
+            <span class="text-lg md:text-2xl font-black ${ownerTheme ? "text-white" : "text-yellow-400"}">
+              #${land.id}
+            </span>
+            <span class="px-2 py-0.5 rounded-md text-xs md:text-sm font-extrabold border ${
+              ownerTheme ? "bg-black/30 text-white border-white/30" : catStyle
+            }">
+              ${land.category}
+            </span>
+          </div>
+          <p class="text-base md:text-xl font-black leading-snug break-keep my-1">
+            ${land.title}
+          </p>
+          <div class="mt-2 pt-2 border-t ${ownerTheme ? "border-white/25" : "border-slate-800"} flex items-center justify-between">
+            ${
+              ownerTheme
+                ? `<span class="text-sm md:text-base font-black bg-black/40 px-2.5 py-0.5 rounded-lg">🚩 ${ownerId}모둠 낙찰</span>`
+                : `<span class="text-xs md:text-sm font-bold text-slate-500">미낙찰</span>`
+            }
+          </div>
+        `;
+        boardGrid.appendChild(card);
+      });
+
+      // 우측 패널 전환 (경매 종료 시 실천 명단 표 표시, 그 외 입찰 현황 표시)
+      const biddingPanel = document.getElementById("t-bidding-panel");
+      const assignPanel = document.getElementById("t-assignments-panel");
+
+      if (status === "FINISHED") {
+        biddingPanel.classList.add("hidden");
+        assignPanel.classList.remove("hidden");
+        assignPanel.classList.add("flex");
+        renderTeacherAssignmentsTable(lands, groups);
+      } else {
+        assignPanel.classList.add("hidden");
+        assignPanel.classList.remove("flex");
+        biddingPanel.classList.remove("hidden");
+
+        // 모둠별 입찰 완료 여부 리스트 렌더링 (금액은 절대 표시하지 않음)
+        const statusList = document.getElementById("t-group-status-list");
+        statusList.innerHTML = "";
+        groups.forEach((g) => {
+          const gid = parseInt(g.groupId, 10);
+          const theme = GROUP_THEMES[gid] || GROUP_THEMES[1];
+          const hasBid = currentBids.some((b) => parseInt(b.groupId, 10) === gid);
+          const wonCount = lands.filter((l) => parseInt(l.ownerGroup, 10) === gid).length;
+
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3";
+          row.innerHTML = `
+            <div class="flex items-center gap-3">
+              <span class="w-4 h-4 rounded-full ${theme.bg}"></span>
+              <span class="text-lg md:text-xl font-black text-white">${gid}모둠</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">땅 ${wonCount}개</span>
+            </div>
+            <div>
+              ${
+                status === "BIDDING"
+                  ? hasBid
+                    ? `<span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black text-sm md:text-base">입찰 완료 ✅</span>`
+                    : `<span class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-sm md:text-base animate-pulse">고민 중 ⏳</span>`
+                  : `<span class="text-sm font-bold text-slate-500">대기 중</span>`
+              }
+            </div>
+          `;
+          statusList.appendChild(row);
+        });
+      }
+    }
+
+    // 교사용: 실천 담당 모둠원 명단 표 렌더링
+    function renderTeacherAssignmentsTable(lands, groups) {
+      const tbody = document.getElementById("t-assignments-tbody");
+      tbody.innerHTML = "";
+      const wonLands = lands.filter((l) => parseInt(l.ownerGroup, 10) > 0);
+      wonLands.sort((a, b) => parseInt(a.ownerGroup, 10) - parseInt(b.ownerGroup, 10));
+
+      if (wonLands.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400">낙찰된 땅이 없습니다.</td></tr>`;
+        return;
+      }
+
+      wonLands.forEach((land) => {
+        const gid = parseInt(land.ownerGroup, 10);
+        const theme = GROUP_THEMES[gid] || GROUP_THEMES[1];
+        const assignee = land.assignee && land.assignee.trim() !== "" ? land.assignee : "⏳ 작성 중...";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-2.5 px-2 font-black ${theme.text}">${gid}모둠</td>
+          <td class="py-2.5 px-2 font-bold text-slate-200">#${land.id} ${land.title}</td>
+          <td class="py-2.5 px-2 font-extrabold ${land.assignee ? "text-emerald-300" : "text-slate-500"}">${assignee}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 교사 액션: 땅 번호 선택 변경
+    async function onTeacherSelectLand(landId) {
+      try {
+        isSubmitting = true;
+        await callApi({ action: "selectLand", landId: parseInt(landId, 10) });
+        await fetchState();
+      } catch (err) {
+        showModal({ icon: "❌", title: "오류", message: err.message });
+      } finally {
+        isSubmitting = false;
+      }
+    }
+
+    function changeSelectedLand(delta) {
+      const selector = document.getElementById("t-land-selector");
+      let next = parseInt(selector.value, 10) + delta;
+      if (next < 1) next = 16;
+      if (next > 16) next = 1;
+      selector.value = next;
+      onTeacherSelectLand(next);
+    }
+
+    // 교사 액션: 경매 시작 / 입찰 마감 및 낙찰 발표
+    async function teacherAction(actionName) {
+      try {
+        isSubmitting = true;
+        const landId = parseInt(document.getElementById("t-land-selector").value, 10);
+        const res = await callApi({ action: actionName, landId });
+        if (res.message) {
+          document.getElementById("t-result-banner").textContent = res.message;
+        }
+        await fetchState();
+      } catch (err) {
+        showModal({ icon: "❌", title: "실행 오류", message: err.message });
+      } finally {
+        isSubmitting = false;
+      }
+    }
+
+    function confirmFinishGame() {
+      showModal({
+        icon: "📝",
+        title: "경매 종료 및 실천자 배정",
+        message: "모든 경매를 종료하고 학생 태블릿을 '실천 담당자 배정 화면'으로 전환할까요?",
+        confirmText: "경매 종료하기",
+        cancelText: "취소",
+        onConfirm: () => teacherAction("finishGame")
+      });
+    }
+
+    function confirmResetGame() {
+      showModal({
+        icon: "⚠️",
+        title: "게임 전체 초기화",
+        message: "모든 모둠의 포인트(100P), 낙찰 내역, 입찰 기록이 초기화됩니다.\n정말 초기화하시겠습니까?",
+        confirmText: "전체 초기화",
+        cancelText: "취소",
+        onConfirm: async () => {
+          try {
+            isSubmitting = true;
+            lastShownBingoWinner = null;
+            await callApi({ action: "resetGame", groupCount: totalGroups });
+            await fetchState();
+            showModal({ icon: "✅", title: "초기화 완료", message: "새 게임을 시작할 준비가 되었습니다!" });
+          } catch (err) {
+            showModal({ icon: "❌", title: "오류", message: err.message });
+          } finally {
+            isSubmitting = false;
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 모둠 입찰 클라이언트 렌더링 및 액션
+    // =========================================================================
+    function renderStudentDashboard(data) {
+      const { config, lands, groups, currentBids } = data;
+      const myGroup = groups.find((g) => parseInt(g.groupId, 10) === myGroupId) || { points: 100 };
+      const currentLandId = parseInt(config.currentLandId, 10) || 1;
+      const status = config.status;
+
+      // 상단 보유 포인트 업데이트
+      document.getElementById("s-points").textContent = myGroup.points;
+
+      // 경매 종료(FINISHED) 상태면 실천자 배정 화면으로 전환
+      const auctionContainer = document.getElementById("s-auction-container");
+      const assignContainer = document.getElementById("s-assignment-container");
+
+      if (status === "FINISHED") {
+        auctionContainer.classList.add("hidden");
+        assignContainer.classList.remove("hidden");
+        renderStudentAssignmentForm(lands);
+        return;
+      } else {
+        assignContainer.classList.add("hidden");
+        auctionContainer.classList.remove("hidden");
+      }
+
+      // 우리 모둠 낙찰 땅 개수
+      const myWonCount = lands.filter((l) => parseInt(l.ownerGroup, 10) === myGroupId).length;
+      document.getElementById("s-owned-count").innerHTML = `우리 모둠 낙찰 땅: <strong class="text-yellow-400 text-lg">${myWonCount}개</strong>`;
+
+      // 현재 경매 대상 땅 카드
+      const currentLand = lands.find((l) => parseInt(l.id, 10) === currentLandId);
+      const landBox = document.getElementById("s-current-land-box");
+      const roundBadge = document.getElementById("s-round-badge");
+      const bidFormArea = document.getElementById("s-bid-form-area");
+      const bidLockedBox = document.getElementById("s-bid-locked-box");
+
+      if (currentLand) {
+        const catStyle = CATEGORY_STYLES[currentLand.category] || "bg-slate-700 text-slate-200";
+        landBox.innerHTML = `
+          <div class="flex items-center justify-center gap-2 mb-2">
+            <span class="text-2xl md:text-3xl font-black text-yellow-400">#${currentLand.id}번 땅</span>
+            <span class="px-3 py-1 rounded-lg text-sm md:text-base font-black border ${catStyle}">${currentLand.category}</span>
+          </div>
+          <h3 class="text-2xl md:text-4xl font-black text-white break-keep">${currentLand.title}</h3>
+        `;
+      }
+
+      // 내 모둠의 이번 라운드 입찰 내역 확인
+      const myBidRecord = currentBids.find((b) => parseInt(b.groupId, 10) === myGroupId);
+
+      if (status === "BIDDING") {
+        roundBadge.textContent = `🔥 ${currentLandId}번 땅 입찰 진행 중!`;
+        roundBadge.className = "px-3.5 py-1.5 rounded-full text-sm md:text-base font-black bg-emerald-500 text-slate-950 animate-pulse";
+
+        if (myBidRecord) {
+          // 이미 입찰 완료 -> 잠금 처리
+          bidFormArea.classList.add("hidden");
+          bidLockedBox.classList.remove("hidden");
+          document.getElementById("s-my-submitted-bid").textContent = `제출한 입찰 포인트: ${myBidRecord.amount} P (차감 완료)`;
+        } else {
+          // 입찰 가능 상태
+          bidLockedBox.classList.add("hidden");
+          bidFormArea.classList.remove("hidden");
+          const input = document.getElementById("s-bid-input");
+          input.max = myGroup.points;
+        }
+      } else if (status === "CLOSED") {
+        roundBadge.textContent = `📢 ${currentLandId}번 땅 경매 마감`;
+        roundBadge.className = "px-3.5 py-1.5 rounded-full text-sm md:text-base font-black bg-amber-400 text-slate-950";
+        bidFormArea.classList.add("hidden");
+        bidLockedBox.classList.remove("hidden");
+        document.getElementById("s-my-submitted-bid").textContent = config.lastResultMessage || "결과가 발표되었습니다! TV 화면을 확인하세요.";
+      } else {
+        roundBadge.textContent = `⏸️ 다음 경매 대기 중`;
+        roundBadge.className = "px-3.5 py-1.5 rounded-full text-sm md:text-base font-bold bg-slate-700 text-slate-300";
+        bidFormArea.classList.add("hidden");
+        bidLockedBox.classList.add("hidden");
+      }
+
+      // 하단 4x4 미니맵 렌더링
+      const minimap = document.getElementById("s-minimap-grid");
+      minimap.innerHTML = "";
+      lands.forEach((land) => {
+        const ownerId = parseInt(land.ownerGroup, 10);
+        const ownerTheme = ownerId ? GROUP_THEMES[ownerId] : null;
+        const isCurrent = parseInt(land.id, 10) === currentLandId && status === "BIDDING";
+        const isMine = ownerId === myGroupId;
+
+        const tile = document.createElement("div");
+        tile.className = `rounded-xl p-2 md:p-3 border-2 flex flex-col justify-between min-h-[76px] md:min-h-[90px] ${
+          ownerTheme
+            ? `${ownerTheme.bg} ${ownerTheme.border} text-white`
+            : "bg-slate-900 border-slate-700 text-slate-300"
+        } ${isCurrent ? "active-auction-tile" : ""}`;
+
+        tile.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-black text-xs md:text-sm ${ownerTheme ? "text-white" : "text-yellow-400"}">#${land.id}</span>
+            ${isMine ? `<span class="text-[10px] md:text-xs font-black bg-white text-slate-950 px-1.5 rounded">우리땅</span>` : ""}
+          </div>
+          <p class="text-xs md:text-sm font-bold leading-tight line-clamp-2 my-1">${land.title}</p>
+          <div class="text-[11px] md:text-xs font-extrabold opacity-90">
+            ${ownerId ? `${ownerId}모둠` : "-"}
+          </div>
+        `;
+        minimap.appendChild(tile);
+      });
+    }
+
+    // 학생 입찰 버튼 클릭 시 유효성 검사 및 확인창 표시
+    function onStudentBidClick() {
+      const input = document.getElementById("s-bid-input");
+      const rawVal = input.value.trim();
+      const myGroup = appState.groups.find((g) => parseInt(g.groupId, 10) === myGroupId);
+      const maxPoints = myGroup ? parseInt(myGroup.points, 10) : 0;
+
+      if (rawVal === "" || isNaN(rawVal)) {
+        showModal({ icon: "⚠️", title: "입력 오류", message: "입찰할 포인트를 숫자로 입력해 주세요.\n(입찰하지 않으려면 0을 입력하세요)" });
+        return;
+      }
+
+      const bidAmount = Number(rawVal);
+      if (!Number.isInteger(bidAmount) || bidAmount < 0) {
+        showModal({ icon: "⚠️", title: "입력 오류", message: "0 이상의 정수만 입력할 수 있습니다." });
+        return;
+      }
+      if (bidAmount > maxPoints) {
+        showModal({ icon: "💸", title: "포인트 부족", message: `보유 포인트(${maxPoints}P)보다 많이 입찰할 수 없습니다.` });
+        return;
+      }
+
+      const msg =
+        bidAmount === 0
+          ? "0 포인트를 입력하면 이번 라운드는 '패스(미입찰)' 처리됩니다.\n제출하시겠습니까?"
+          : `[${bidAmount} 포인트]로 비밀 입찰을 확정할까요?\n\n⚠️ 주의: 낙찰받지 못해도 입력한 ${bidAmount}P는 즉시 소멸되며, 한 번 제출하면 수정할 수 없습니다!`;
+
+      showModal({
+        icon: "🔨",
+        title: "비밀 입찰 최종 확인",
+        message: msg,
+        confirmText: "네, 입찰 확정합니다",
+        cancelText: "다시 생각하기",
+        onConfirm: () => executeStudentBid(bidAmount)
+      });
+    }
+
+    // 실제 입찰 API 전송
+    async function executeStudentBid(amount) {
+      try {
+        isSubmitting = true;
+        const currentLandId = parseInt(appState.config.currentLandId, 10);
+        await callApi({
+          action: "submitBid",
+          groupId: myGroupId,
+          landId: currentLandId,
+          amount: amount
+        });
+        document.getElementById("s-bid-input").value = "";
+        await fetchState();
+      } catch (err) {
+        showModal({ icon: "❌", title: "입찰 실패", message: err.message });
+      } finally {
+        isSubmitting = false;
+      }
+    }
+
+    // 경매 종료 후: 학생 실천 담당자 배정 폼 렌더링 (최초 1회만 생성하여 타이핑 방해 방지)
+    let renderedAssignmentForGroup = null;
+    function renderStudentAssignmentForm(lands) {
+      if (renderedAssignmentForGroup === myGroupId) return;
+      renderedAssignmentForGroup = myGroupId;
+
+      const myWonLands = lands.filter((l) => parseInt(l.ownerGroup, 10) === myGroupId);
+      const container = document.getElementById("s-won-lands-form");
+      container.innerHTML = "";
+
+      if (myWonLands.length === 0) {
+        container.innerHTML = `
+          <div class="bg-slate-900 rounded-2xl p-6 text-center text-slate-300 text-lg">
+            아쉽게도 우리 모둠이 낙찰받은 땅이 없습니다.<br/>
+            대신 다른 모둠 친구들의 환경 보호 실천을 함께 응원해 주세요! 👏
+          </div>`;
+        document.getElementById("s-assignment-actions").classList.add("hidden");
+        return;
+      }
+
+      myWonLands.forEach((land) => {
+        const div = document.createElement("div");
+        div.className = "bg-slate-900 border border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        div.innerHTML = `
+          <div>
+            <span class="text-xs font-bold text-indigo-400">#${land.id}번 · ${land.category}</span>
+            <h4 class="text-lg md:text-xl font-black text-white">${land.title}</h4>
+          </div>
+          <div class="sm:w-64">
+            <input type="text" data-land-id="${land.id}" value="${land.assignee || ""}"
+              placeholder="담당 모둠원 이름/번호 입력"
+              class="assignment-input w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold focus:outline-none focus:border-indigo-400" />
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // 실천 담당자 명단 제출
+    async function submitGroupAssignments() {
+      const inputs = document.querySelectorAll(".assignment-input");
+      const assignments = [];
+
+      for (const inp of inputs) {
+        const val = inp.value.trim();
+        if (!val) {
+          showModal({
+            icon: "⚠️",
+            title: "빈 항목 확인",
+            message: "모든 실천 항목에 담당 모둠원(학번/이름)을 빠짐없이 입력해 주세요!"
+          });
+          return;
+        }
+        assignments.push({
+          landId: parseInt(inp.getAttribute("data-land-id"), 10),
+          assignee: val
+        });
+      }
+
+      try {
+        isSubmitting = true;
+        await callApi({
+          action: "submitAssignments",
+          groupId: myGroupId,
+          assignments
+        });
+        showModal({
+          icon: "🎉",
+          title: "제출 완료!",
+          message: "우리 모둠의 환경 보호 실천 명단이 선생님 화면에 성공적으로 등록되었습니다!"
+        });
+      } catch (err) {
+        showModal({ icon: "❌", title: "제출 오류", message: err.message });
+      } finally {
+        isSubmitting = false;
+      }
+    }
+  </script>
+</body>
+</html>
